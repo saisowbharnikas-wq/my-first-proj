@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Campus Radar</title>
+  <style>
+    body { font-family: Arial, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; }
+    label { display: block; margin-top: 0.75rem; }
+    input, button { padding: 0.5rem; }
+    .event { border: 1px solid #ddd; border-radius: 8px; padding: 1rem; margin: 0.75rem 0; }
+  </style>
+</head>
+<body>
+  <h1>Campus Radar</h1>
+
+  <h2>Import an exported WhatsApp chat</h2>
+  <form id="import-form" enctype="multipart/form-data">
+    <label>
+      <input type="checkbox" name="consent" value="yes" required>
+      I have permission to upload this exported chat and consent to processing it.
+    </label>
+    <label>Chat export (.txt): <input type="file" name="chat" accept=".txt,text/plain" required></label>
+    <button type="submit">Import events</button>
+  </form>
+  <p id="import-status"></p>
+
+  <h2>Events</h2>
+  <div id="events">Loading...</div>
+
+  <script>
+    async function loadEvents() {
+      const response = await fetch('/api/events');
+      const events = await response.json();
+      document.querySelector('#events').innerHTML = events.map(event => `
+        <article class="event">
+          <h3>${escapeHtml(event.title)}</h3>
+          <p><strong>Category:</strong> ${escapeHtml(event.category)}</p>
+          <p><strong>Date:</strong> ${escapeHtml(event.date)} | <strong>Deadline:</strong> ${escapeHtml(event.deadline)}</p>
+          <p><strong>Eligibility:</strong> ${escapeHtml(event.eligibility)}</p>
+          <p><em>${escapeHtml(event.source)}</em></p>
+        </article>
+      `).join('');
+    }
+
+    function escapeHtml(value) {
+      const element = document.createElement('span');
+      element.textContent = String(value ?? '');
+      return element.innerHTML;
+    }
+
+    document.querySelector('#import-form').addEventListener('submit', async event => {
+      event.preventDefault();
+      const status = document.querySelector('#import-status');
+      status.textContent = 'Importing...';
+      const response = await fetch('/api/whatsapp/import', {
+        method: 'POST',
+        body: new FormData(event.currentTarget),
+      });
+      const result = await response.json();
+      status.textContent = response.ok
+        ? `Imported ${result.imported} event(s).`
+        : (result.error || 'Import failed.');
+      if (response.ok) await loadEvents();
+    });
+
+    loadEvents();
+  </script>
+</body>
+</html>
